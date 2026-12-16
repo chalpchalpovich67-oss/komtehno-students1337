@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: komtehno-student-registry
+    runtime: python
+    buildCommand: ""
+    startCommand: python web_app.py
+    plan: free

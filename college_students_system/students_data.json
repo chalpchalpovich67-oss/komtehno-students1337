@@ -1,0 +1,145 @@
+{
+  "next_id": 11,
+  "groups": [
+    {
+      "name": "ПОВТ-1-25",
+      "specialty": "Программное обеспечение ВТ",
+      "course": 2,
+      "curator": "Исхакова Г. А.",
+      "max_students": 25
+    },
+    {
+      "name": "ПОАС-2-25",
+      "specialty": "Автоматизированные системы",
+      "course": 2,
+      "curator": "Каримов Э. Р.",
+      "max_students": 25
+    },
+    {
+      "name": "ПИ-1-24",
+      "specialty": "Прикладная информатика",
+      "course": 3,
+      "curator": "Асанова А. К.",
+      "max_students": 25
+    },
+    {
+      "name": "ТОС-1-25",
+      "specialty": "Техническое обслуживание систем",
+      "course": 1,
+      "curator": "Бектуров Т. М.",
+      "max_students": 20
+    }
+  ],
+  "students": [
+    {
+      "id": 1,
+      "full_name": "Исраилов Данил",
+      "birth_year": 2008,
+      "group_name": "ПОВТ-1-25",
+      "specialty": "Программное обеспечение ВТ",
+      "course": 2,
+      "status": "активный",
+      "phone": "+996 555 101-201",
+      "email": "danil@college.kg"
+    },
+    {
+      "id": 2,
+      "full_name": "Абдыкадыров Алихан",
+      "birth_year": 2008,
+      "group_name": "ПОАС-2-25",
+      "specialty": "Автоматизированные системы",
+      "course": 2,
+      "status": "активный",
+      "phone": "+996 555 102-202",
+      "email": "alikhan@college.kg"
+    },
+    {
+      "id": 3,
+      "full_name": "Дайырбеков Ислам",
+      "birth_year": 2008,
+      "group_name": "ПОВТ-1-25",
+      "specialty": "Программное обеспечение ВТ",
+      "course": 2,
+      "status": "активный",
+      "phone": "+996 700 203-304",
+      "email": "islam@college.kg"
+    },
+    {
+      "id": 4,
+      "full_name": "Токтогулова Айгерим",
+      "birth_year": 2007,
+      "group_name": "ПИ-1-24",
+      "specialty": "Прикладная информатика",
+      "course": 3,
+      "status": "активный",
+      "phone": "+996 770 304-405",
+      "email": "aigerim@college.kg"
+    },
+    {
+      "id": 5,
+      "full_name": "Мамбетов Эмир",
+      "birth_year": 2008,
+      "group_name": "ПОВТ-1-25",
+      "specialty": "Программное обеспечение ВТ",
+      "course": 2,
+      "status": "активный",
+      "phone": "+996 550 405-506",
+      "email": "emir@college.kg"
+    },
+    {
+      "id": 6,
+      "full_name": "Садыкова Малика",
+      "birth_year": 2009,
+      "group_name": "ТОС-1-25",
+      "specialty": "Техническое обслуживание систем",
+      "course": 1,
+      "status": "активный",
+      "phone": "+996 701 506-607",
+      "email": "malika@college.kg"
+    },
+    {
+      "id": 7,
+      "full_name": "Осмонов Бекзат",
+      "birth_year": 2007,
+      "group_name": "ПИ-1-24",
+      "specialty": "Прикладная информатика",
+      "course": 3,
+      "status": "академический отпуск",
+      "phone": "+996 551 607-708",
+      "email": "bekzat@college.kg"
+    },
+    {
+      "id": 8,
+      "full_name": "Кубанычбекова Сезим",
+      "birth_year": 2008,
+      "group_name": "ПОАС-2-25",
+      "specialty": "Автоматизированные системы",
+      "course": 2,
+      "status": "активный",
+      "phone": "+996 702 708-809",
+      "email": "sezim@college.kg"
+    },
+    {
+      "id": 9,
+      "full_name": "Жумабеков Арсен",
+      "birth_year": 2009,
+      "group_name": "ТОС-1-25",
+      "specialty": "Техническое обслуживание систем",
+      "course": 1,
+      "status": "активный",
+      "phone": "+996 552 809-910",
+      "email": "arsen@college.kg"
+    },
+    {
+      "id": 10,
+      "full_name": "Нурлан уулу Тимур",
+      "birth_year": 2006,
+      "group_name": "ПИ-1-24",
+      "specialty": "Прикладная информатика",
+      "course": 3,
+      "status": "выпускник",
+      "phone": "+996 771 910-011",
+      "email": "timur@college.kg"
+    }
+  ]
+}

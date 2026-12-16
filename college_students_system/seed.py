@@ -1,0 +1,56 @@
+"""Скрипт заполнения базы демонстрационными группами и студентами."""
+
+import os
+from models import StudentRegistry
+from storage import JsonStorage
+
+
+DB_PATH = os.getenv("STUDENTS_DB_PATH", "students_data.json")
+
+
+def seed_demo_data(db_path: str = DB_PATH) -> None:
+    storage = JsonStorage(db_path)
+    registry = StudentRegistry(storage)
+
+    if registry.list_groups() or registry.list_students():
+        print("В базе уже есть данные. Повторное заполнение не требуется.")
+        return
+
+    demo_groups = [
+        ("ПОВТ-1-25", "Программное обеспечение ВТ", 2, "Исхакова Г. А.", 25),
+        ("ПОАС-2-25", "Автоматизированные системы", 2, "Каримов Э. Р.", 25),
+        ("ПИ-1-24", "Прикладная информатика", 3, "Асанова А. К.", 25),
+        ("ТОС-1-25", "Техническое обслуживание систем", 1, "Бектуров Т. М.", 20),
+    ]
+    for name, spec, course, curator, limit in demo_groups:
+        registry.add_group(name, spec, course, curator, limit)
+
+    demo_students = [
+        ("Исраилов Данил", 2008, "ПОВТ-1-25", "активный", "+996 555 101-201", "danil@college.kg"),
+        ("Абдыкадыров Алихан", 2008, "ПОАС-2-25", "активный", "+996 555 102-202", "alikhan@college.kg"),
+        ("Дайырбеков Ислам", 2008, "ПОВТ-1-25", "активный", "+996 700 203-304", "islam@college.kg"),
+        ("Токтогулова Айгерим", 2007, "ПИ-1-24", "активный", "+996 770 304-405", "aigerim@college.kg"),
+        ("Мамбетов Эмир", 2008, "ПОВТ-1-25", "активный", "+996 550 405-506", "emir@college.kg"),
+        ("Садыкова Малика", 2009, "ТОС-1-25", "активный", "+996 701 506-607", "malika@college.kg"),
+        ("Осмонов Бекзат", 2007, "ПИ-1-24", "академический отпуск", "+996 551 607-708", "bekzat@college.kg"),
+        ("Кубанычбекова Сезим", 2008, "ПОАС-2-25", "активный", "+996 702 708-809", "sezim@college.kg"),
+        ("Жумабеков Арсен", 2009, "ТОС-1-25", "активный", "+996 552 809-910", "arsen@college.kg"),
+        ("Нурлан уулу Тимур", 2006, "ПИ-1-24", "выпускник", "+996 771 910-011", "timur@college.kg"),
+    ]
+    for full_name, year, group, status, phone, email in demo_students:
+        registry.add_student(
+            full_name=full_name,
+            birth_year=year,
+            group_name=group,
+            status=status,
+            phone=phone,
+            email=email,
+        )
+
+    print(
+        f"Демонстрационные данные созданы: {len(demo_groups)} групп и {len(demo_students)} студентов."
+    )
+
+
+if __name__ == "__main__":
+    seed_demo_data()
