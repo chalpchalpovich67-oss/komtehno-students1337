@@ -9,6 +9,8 @@ DEFAULT_DATA = {
     "next_id": 1,
     "groups": [],
     "students": [],
+    "subjects": [],
+    "attendance": [],
 }
 
 
@@ -25,6 +27,8 @@ class JsonStorage:
                 "next_id": DEFAULT_DATA["next_id"],
                 "groups": [],
                 "students": [],
+                "subjects": [],
+                "attendance": [],
             }
 
         try:
@@ -46,6 +50,8 @@ class JsonStorage:
             "next_id": int(data.get("next_id", 1)),
             "groups": list(data.get("groups", [])),
             "students": list(data.get("students", [])),
+            "subjects": list(data.get("subjects", [])),
+            "attendance": list(data.get("attendance", [])),
         }
 
     def save_data(self, data: dict) -> None:

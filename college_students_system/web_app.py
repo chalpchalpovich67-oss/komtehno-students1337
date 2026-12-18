@@ -7,7 +7,7 @@ import threading
 import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse
 
-from models import StudentRegistry, VALID_STATUSES
+from models import StudentRegistry, VALID_ATTENDANCE_STATUSES, VALID_STATUSES
 from storage import JsonStorage
 
 
@@ -125,6 +125,26 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, stats)
             return
 
+        if path == "/api/subjects":
+            with registry_lock:
+                subjects = [sub.to_dict() for sub in registry.list_subjects()]
+            self._send_json(200, {"subjects": subjects, "attendance_statuses": list(VALID_ATTENDANCE_STATUSES)})
+            return
+
+        if path == "/api/attendance":
+            qs = parse_qs(parsed.query)
+            group_name = qs.get("group", [""])[0]
+            subject_name = qs.get("subject", [""])[0]
+            date = qs.get("date", [""])[0]
+            with registry_lock:
+                rows = registry.get_attendance_sheet(
+                    group_name=group_name,
+                    subject_name=subject_name,
+                    date=date,
+                )
+            self._send_json(200, {"records": rows, "statuses": list(VALID_ATTENDANCE_STATUSES)})
+            return
+
         self._serve_static(path)
 
     def do_POST(self):
@@ -164,6 +184,25 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                     target_group = body.get("target_group", "")
                     updated = registry.assign_to_group(student_id, target_group)
                     self._send_json(200, {"student": updated.to_dict()})
+                    return
+
+                if path == "/api/attendance":
+                    rec = registry.set_attendance(
+                        student_id=int(body.get("student_id", 0)),
+                        subject_name=body.get("subject_name", ""),
+                        date=body.get("date", ""),
+                        status=body.get("status", ""),
+                    )
+                    self._send_json(200, {"record": rec.to_dict()})
+                    return
+
+                if path == "/api/attendance/bulk":
+                    count = registry.set_attendance_bulk(
+                        subject_name=body.get("subject_name", ""),
+                        date=body.get("date", ""),
+                        records=body.get("records", []),
+                    )
+                    self._send_json(200, {"saved": count})
                     return
         except (ValueError, TypeError) as exc:
             self._send_json(400, {"error": str(exc)})

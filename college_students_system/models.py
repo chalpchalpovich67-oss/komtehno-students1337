@@ -12,6 +12,22 @@ VALID_STATUSES = (
     "выпускник",
 )
 
+VALID_ATTENDANCE_STATUSES = (
+    "присутствовал",
+    "отсутствовал",
+    "опоздал",
+    "уважительная",
+)
+
+DEFAULT_SUBJECTS = (
+    ("Архитектура ЭВМ и вычислительных систем", "Тилекметов Жанболот Максатович"),
+    ("Основы алгоритмизации и программирования", "Кытайбеков Медер"),
+    ("Операционные системы и среды", "Цариков Илья Владимирович"),
+    ("Web-программирование", "Сартов Ахмед Исмазович"),
+    ("Основы ИИ", "Маликов Адилет Русланович"),
+    ("Профессиональная математика", "Каденова Рахима Жекшенбаевна"),
+)
+
 
 class Person(ABC):
     """Абстрактный базовый класс для описания человека в системе колледжа."""
@@ -281,6 +297,96 @@ class Group:
         )
 
 
+
+
+class Subject:
+    """Класс, описывающий учебный предмет и закреплённого преподавателя."""
+
+    def __init__(self, name: str, teacher: str):
+        self.name = name
+        self.teacher = teacher
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        cleaned = " ".join(str(value).strip().split())
+        if len(cleaned) < 2:
+            raise ValueError("Название предмета должно содержать не менее 2 символов")
+        self._name = cleaned
+
+    @property
+    def teacher(self) -> str:
+        return self._teacher
+
+    @teacher.setter
+    def teacher(self, value: str) -> None:
+        cleaned = " ".join(str(value).strip().split())
+        if len(cleaned) < 3:
+            raise ValueError("ФИО преподавателя должно содержать не менее 3 символов")
+        self._teacher = cleaned
+
+    def get_info(self) -> str:
+        return f"{self.name} — {self.teacher}"
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "teacher": self.teacher}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Subject":
+        return cls(name=data["name"], teacher=data["teacher"])
+
+
+class AttendanceRecord:
+    """Запись о посещаемости студента по предмету на конкретную дату."""
+
+    def __init__(self, student_id: int, subject_name: str, date: str, status: str):
+        if not isinstance(student_id, int) or student_id <= 0:
+            raise ValueError("ID студента должен быть положительным целым числом")
+        self.student_id = student_id
+        clean_subject = " ".join(str(subject_name).strip().split())
+        if not clean_subject:
+            raise ValueError("Название предмета не может быть пустым")
+        self.subject_name = clean_subject
+
+        clean_date = str(date).strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clean_date):
+            raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
+        self.date = clean_date
+        self.status = status
+
+    @property
+    def status(self) -> str:
+        return self._status
+
+    @status.setter
+    def status(self, value: str) -> None:
+        cleaned = str(value).strip().lower()
+        if cleaned not in VALID_ATTENDANCE_STATUSES:
+            allowed = ", ".join(VALID_ATTENDANCE_STATUSES)
+            raise ValueError(f"Недопустимый статус посещаемости. Допустимые значения: {allowed}")
+        self._status = cleaned
+
+    def to_dict(self) -> dict:
+        return {
+            "student_id": self.student_id,
+            "subject_name": self.subject_name,
+            "date": self.date,
+            "status": self.status,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "AttendanceRecord":
+        return cls(
+            student_id=int(data["student_id"]),
+            subject_name=data["subject_name"],
+            date=data["date"],
+            status=data["status"],
+        )
+
+
 class StudentRegistry:
     """Менеджер учёта студентов и учебных групп колледжа."""
 
@@ -288,6 +394,8 @@ class StudentRegistry:
         self._storage = storage
         self._groups: dict[str, Group] = {}
         self._students: dict[int, Student] = {}
+        self._subjects: dict[str, Subject] = {}
+        self._attendance: dict[tuple[int, str, str], AttendanceRecord] = {}
         self._next_id: int = 1
         self.load()
 
@@ -308,12 +416,29 @@ class StudentRegistry:
                 max_id = student.id
         self._next_id = max(int(raw.get("next_id", 1)), max_id + 1)
 
+        self._subjects = {}
+        raw_subjects = raw.get("subjects", [])
+        if raw_subjects:
+            for subj_data in raw_subjects:
+                subj = Subject.from_dict(subj_data)
+                self._subjects[subj.name] = subj
+        else:
+            for name, teacher in DEFAULT_SUBJECTS:
+                self._subjects[name] = Subject(name, teacher)
+
+        self._attendance = {}
+        for att_data in raw.get("attendance", []):
+            rec = AttendanceRecord.from_dict(att_data)
+            self._attendance[(rec.student_id, rec.subject_name, rec.date)] = rec
+
     def save(self) -> None:
         """Сохраняет текущее состояние реестра в JSON-хранилище."""
         payload = {
             "next_id": self._next_id,
             "groups": [g.to_dict() for g in self._groups.values()],
             "students": [s.to_dict() for s in self._students.values()],
+            "subjects": [sub.to_dict() for sub in self._subjects.values()],
+            "attendance": [rec.to_dict() for rec in self._attendance.values()],
         }
         self._storage.save_data(payload)
 
@@ -486,6 +611,9 @@ class StudentRegistry:
         student = self._students.pop(student_id, None)
         if student is None:
             raise ValueError(f"Студент с ID {student_id} не найден")
+        self._attendance = {
+            k: v for k, v in self._attendance.items() if k[0] != student_id
+        }
         self.save()
         return student
 
@@ -544,3 +672,73 @@ class StudentRegistry:
             "by_course": by_course,
             "by_group": by_group,
         }
+
+    def list_subjects(self) -> list[Subject]:
+        """Возвращает список учебных предметов с преподавателями."""
+        return list(self._subjects.values())
+
+    def get_subject(self, name: str) -> Subject | None:
+        return self._subjects.get(name.strip())
+
+    def set_attendance(
+        self, student_id: int, subject_name: str, date: str, status: str
+    ) -> AttendanceRecord:
+        """Выставляет или обновляет отметку посещаемости студента."""
+        if student_id not in self._students:
+            raise ValueError(f"Студент с ID {student_id} не найден")
+        clean_subj = subject_name.strip()
+        if clean_subj not in self._subjects:
+            raise ValueError(f"Предмет '{clean_subj}' не найден")
+        record = AttendanceRecord(student_id, clean_subj, date, status)
+        self._attendance[(record.student_id, record.subject_name, record.date)] = record
+        self.save()
+        return record
+
+    def set_attendance_bulk(
+        self, subject_name: str, date: str, records: list[dict]
+    ) -> int:
+        """Массово сохраняет отметки посещаемости для группы."""
+        clean_subj = subject_name.strip()
+        if clean_subj not in self._subjects:
+            raise ValueError(f"Предмет '{clean_subj}' не найден")
+        saved = 0
+        for item in records:
+            sid = int(item["student_id"])
+            if sid not in self._students:
+                raise ValueError(f"Студент с ID {sid} не найден")
+            rec = AttendanceRecord(sid, clean_subj, date, item["status"])
+            self._attendance[(rec.student_id, rec.subject_name, rec.date)] = rec
+            saved += 1
+        self.save()
+        return saved
+
+    def get_attendance_sheet(
+        self, group_name: str = "", subject_name: str = "", date: str = ""
+    ) -> list[dict]:
+        """Формирует ведомость посещаемости с процентом присутствия."""
+        students = self.search_students(group_name=group_name) if group_name else self.list_students(sort_by="name")
+        clean_subj = subject_name.strip()
+        clean_date = date.strip()
+        rows = []
+        for s in students:
+            current_rec = self._attendance.get((s.id, clean_subj, clean_date))
+            subj_records = [
+                r for r in self._attendance.values()
+                if r.student_id == s.id and (not clean_subj or r.subject_name == clean_subj)
+            ]
+            total = len(subj_records)
+            present_like = sum(
+                1 for r in subj_records if r.status in ("присутствовал", "опоздал")
+            )
+            rate = round((present_like / total) * 100) if total > 0 else 100
+            rows.append({
+                "student_id": s.id,
+                "full_name": s.full_name,
+                "group_name": s.group_name,
+                "student_status": s.status,
+                "status": current_rec.status if current_rec else "",
+                "total_classes": total,
+                "present_count": present_like,
+                "attendance_rate": rate,
+            })
+        return rows

@@ -160,5 +160,54 @@ class TestStudentSystem(unittest.TestCase):
         self.assertIsNone(self.registry.get_group("ПУСТАЯ-1"))
 
 
+
+    def test_default_subjects_loaded(self):
+        subjects = self.registry.list_subjects()
+        self.assertEqual(len(subjects), 6)
+        names = [s.name for s in subjects]
+        self.assertIn("Основы алгоритмизации и программирования", names)
+        self.assertIn("Web-программирование", names)
+
+    def test_set_and_update_attendance(self):
+        st = self.registry.add_student("Иванов Иван", 2008, "ПОВТ-1-25")
+        subj = "Основы алгоритмизации и программирования"
+        self.registry.set_attendance(st.id, subj, "2026-12-18", "присутствовал")
+        sheet = self.registry.get_attendance_sheet("ПОВТ-1-25", subj, "2026-12-18")
+        self.assertEqual(sheet[0]["status"], "присутствовал")
+        self.assertEqual(sheet[0]["attendance_rate"], 100)
+
+        self.registry.set_attendance(st.id, subj, "2026-12-18", "отсутствовал")
+        sheet2 = self.registry.get_attendance_sheet("ПОВТ-1-25", subj, "2026-12-18")
+        self.assertEqual(sheet2[0]["status"], "отсутствовал")
+        self.assertEqual(sheet2[0]["attendance_rate"], 0)
+
+    def test_invalid_attendance_rejected(self):
+        st = self.registry.add_student("Иванов Иван", 2008, "ПОВТ-1-25")
+        with self.assertRaises(ValueError):
+            self.registry.set_attendance(st.id, "Основы ИИ", "2026-12-18", "непонятно")
+        with self.assertRaises(ValueError):
+            self.registry.set_attendance(st.id, "Несуществующий предмет", "2026-12-18", "присутствовал")
+        with self.assertRaises(ValueError):
+            self.registry.set_attendance(st.id, "Основы ИИ", "18.12.2026", "присутствовал")
+
+    def test_attendance_bulk_and_delete_cleanup(self):
+        s1 = self.registry.add_student("Первый Студент", 2008, "ПОВТ-1-25")
+        s2 = self.registry.add_student("Второй Студент", 2008, "ПОВТ-1-25")
+        saved = self.registry.set_attendance_bulk(
+            "Web-программирование",
+            "2026-12-18",
+            [
+                {"student_id": s1.id, "status": "присутствовал"},
+                {"student_id": s2.id, "status": "опоздал"},
+            ],
+        )
+        self.assertEqual(saved, 2)
+        self.registry.delete_student(s1.id)
+        sheet = self.registry.get_attendance_sheet("ПОВТ-1-25", "Web-программирование", "2026-12-18")
+        self.assertEqual(len(sheet), 1)
+        self.assertEqual(sheet[0]["student_id"], s2.id)
+        self.assertEqual(sheet[0]["status"], "опоздал")
+
+
 if __name__ == "__main__":
     unittest.main()

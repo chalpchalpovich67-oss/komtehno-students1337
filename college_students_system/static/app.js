@@ -4,6 +4,8 @@ const state = {
   students: [],
   groups: [],
   statuses: [],
+  subjects: [],
+  attendanceRecords: [],
 };
 
 const els = {
@@ -19,6 +21,14 @@ const els = {
   statActive: document.getElementById("statActive"),
   statOther: document.getElementById("statOther"),
   toast: document.getElementById("toast"),
+  attSubject: document.getElementById("attSubject"),
+  attGroup: document.getElementById("attGroup"),
+  attDate: document.getElementById("attDate"),
+  attBannerSubject: document.getElementById("attBannerSubject"),
+  attBannerTeacher: document.getElementById("attBannerTeacher"),
+  attSummaryBadges: document.getElementById("attSummaryBadges"),
+  attendanceTableBody: document.getElementById("attendanceTableBody"),
+  subjectsGrid: document.getElementById("subjectsGrid"),
 };
 
 function showToast(message) {
@@ -81,20 +91,24 @@ async function loadAll() {
     sort_by: els.sortBy.value,
   });
 
-  const [studentsRes, groupsRes, statsRes] = await Promise.all([
+  const [studentsRes, groupsRes, statsRes, subjectsRes] = await Promise.all([
     apiRequest(`/api/students?${params.toString()}`),
     apiRequest("/api/groups"),
     apiRequest("/api/stats"),
+    apiRequest("/api/subjects"),
   ]);
 
   state.students = studentsRes.students;
   state.statuses = studentsRes.statuses;
   state.groups = groupsRes.groups;
+  state.subjects = subjectsRes.subjects || [];
 
   renderSelectOptions();
   renderStats(statsRes);
   renderStudents();
   renderGroups();
+  renderSubjectsControls();
+  await loadAttendance();
 }
 
 function renderSelectOptions() {
@@ -455,5 +469,199 @@ document.querySelectorAll("[data-close]").forEach((btn) => {
   ctrl.addEventListener("input", loadAll);
   ctrl.addEventListener("change", loadAll);
 });
+
+
+function todayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function renderSubjectsControls() {
+  if (!els.attSubject || !els.attGroup || !els.attDate) return;
+  if (!els.attDate.value) {
+    els.attDate.value = todayIso();
+  }
+
+  const prevSubj = els.attSubject.value;
+  els.attSubject.innerHTML = state.subjects
+    .map(
+      (s) =>
+        `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} — ${escapeHtml(s.teacher)}</option>`
+    )
+    .join("");
+  if (prevSubj && state.subjects.some((s) => s.name === prevSubj)) {
+    els.attSubject.value = prevSubj;
+  }
+
+  const prevGrp = els.attGroup.value;
+  els.attGroup.innerHTML = state.groups
+    .map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`)
+    .join("");
+  if (prevGrp && state.groups.some((g) => g.name === prevGrp)) {
+    els.attGroup.value = prevGrp;
+  }
+
+  const selectedSubj = els.attSubject.value;
+  els.subjectsGrid.innerHTML = state.subjects
+    .map(
+      (s) => `
+        <div class="subject-card ${s.name === selectedSubj ? "selected" : ""}" data-subject="${escapeHtml(s.name)}">
+          <h4>${escapeHtml(s.name)}</h4>
+          <p>${escapeHtml(s.teacher)}</p>
+        </div>
+      `
+    )
+    .join("");
+
+  els.subjectsGrid.querySelectorAll(".subject-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      els.attSubject.value = card.dataset.subject;
+      renderSubjectsControls();
+      loadAttendance();
+    });
+  });
+}
+
+async function loadAttendance() {
+  if (!els.attSubject || !els.attGroup || !els.attDate) return;
+  const subjectName = els.attSubject.value;
+  const groupName = els.attGroup.value;
+  const dateVal = els.attDate.value || todayIso();
+
+  const subjObj = state.subjects.find((s) => s.name === subjectName);
+  els.attBannerSubject.textContent = subjObj ? subjObj.name : "Выберите предмет";
+  els.attBannerTeacher.textContent = subjObj
+    ? `Преподаватель: ${subjObj.teacher}`
+    : "Преподаватель: —";
+
+  if (!subjectName || !groupName) {
+    els.attendanceTableBody.innerHTML =
+      '<tr><td colspan="5" style="text-align:center;color:#64748b;">Нет групп или предметов</td></tr>';
+    els.attSummaryBadges.innerHTML = "";
+    return;
+  }
+
+  const params = new URLSearchParams({
+    group: groupName,
+    subject: subjectName,
+    date: dateVal,
+  });
+  const res = await apiRequest(`/api/attendance?${params.toString()}`);
+  state.attendanceRecords = res.records || [];
+  renderAttendanceTable();
+}
+
+function attBtnClass(current, target) {
+  if (current !== target) return "att-btn";
+  if (target === "присутствовал") return "att-btn active-present";
+  if (target === "отсутствовал") return "att-btn active-absent";
+  if (target === "опоздал") return "att-btn active-late";
+  return "att-btn active-excused";
+}
+
+function renderAttendanceTable() {
+  const rows = state.attendanceRecords;
+  const counts = { "присутствовал": 0, "отсутствовал": 0, "опоздал": 0, "уважительная": 0 };
+  for (const r of rows) {
+    if (r.status && r.status in counts) counts[r.status]++;
+  }
+  els.attSummaryBadges.innerHTML = `
+    <span class="badge badge-active">Был: ${counts["присутствовал"]}</span>
+    <span class="badge badge-expelled">Н: ${counts["отсутствовал"]}</span>
+    <span class="badge badge-leave">Опоздал: ${counts["опоздал"]}</span>
+    <span class="badge badge-grad">Уваж.: ${counts["уважительная"]}</span>
+  `;
+
+  if (!rows.length) {
+    els.attendanceTableBody.innerHTML =
+      '<tr><td colspan="5" style="text-align:center;color:#64748b;">В этой группе пока нет студентов</td></tr>';
+    return;
+  }
+
+  els.attendanceTableBody.innerHTML = rows
+    .map(
+      (r) => `
+        <tr>
+          <td><strong>#${r.student_id}</strong></td>
+          <td><strong>${escapeHtml(r.full_name)}</strong></td>
+          <td>${escapeHtml(r.group_name)}</td>
+          <td>
+            <div class="att-group">
+              <button class="${attBtnClass(r.status, "присутствовал")}" data-att-id="${r.student_id}" data-att-status="присутствовал">Был</button>
+              <button class="${attBtnClass(r.status, "отсутствовал")}" data-att-id="${r.student_id}" data-att-status="отсутствовал">Н</button>
+              <button class="${attBtnClass(r.status, "опоздал")}" data-att-id="${r.student_id}" data-att-status="опоздал">Оп</button>
+              <button class="${attBtnClass(r.status, "уважительная")}" data-att-id="${r.student_id}" data-att-status="уважительная">Ув</button>
+            </div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="progress-bar" style="width:90px;margin:0;">
+                <div class="progress-fill" style="width:${r.attendance_rate}%"></div>
+              </div>
+              <strong style="font-size:12.5px;">${r.attendance_rate}%</strong>
+            </div>
+          </td>
+        </tr>
+      `
+    )
+    .join("");
+
+  els.attendanceTableBody.querySelectorAll("[data-att-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const student_id = Number(btn.dataset.attId);
+      const status = btn.dataset.attStatus;
+      try {
+        await apiRequest("/api/attendance", {
+          method: "POST",
+          body: JSON.stringify({
+            student_id,
+            subject_name: els.attSubject.value,
+            date: els.attDate.value || todayIso(),
+            status,
+          }),
+        });
+        await loadAttendance();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  });
+}
+
+if (els.attSubject) {
+  [els.attSubject, els.attGroup, els.attDate].forEach((ctrl) => {
+    ctrl.addEventListener("change", () => {
+      renderSubjectsControls();
+      loadAttendance();
+    });
+  });
+}
+
+const btnMarkAllPresent = document.getElementById("btnMarkAllPresent");
+if (btnMarkAllPresent) {
+  btnMarkAllPresent.addEventListener("click", async () => {
+    if (!state.attendanceRecords.length) return;
+    try {
+      await apiRequest("/api/attendance/bulk", {
+        method: "POST",
+        body: JSON.stringify({
+          subject_name: els.attSubject.value,
+          date: els.attDate.value || todayIso(),
+          records: state.attendanceRecords.map((r) => ({
+            student_id: r.student_id,
+            status: "присутствовал",
+          })),
+        }),
+      });
+      showToast("Вся группа отмечена: присутствовал");
+      await loadAttendance();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
 
 loadAll().catch((err) => alert("Ошибка загрузки данных: " + err.message));

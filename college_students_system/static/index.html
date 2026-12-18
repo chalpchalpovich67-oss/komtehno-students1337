@@ -328,6 +328,62 @@
       border-top: 1px solid #f3f4f6;
     }
 
+    .att-group {
+      display: inline-flex;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .att-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .att-btn:hover { background: #f3f4f6; color: var(--text); }
+    .att-btn.active-present { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+    .att-btn.active-absent  { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+    .att-btn.active-late    { background: #fffbeb; border-color: #fcd34d; color: #b45309; }
+    .att-btn.active-excused { background: #eef2ff; border-color: #a5b4fc; color: #4338ca; }
+
+    .subject-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .subject-banner strong { font-size: 14.5px; display: block; }
+    .subject-banner span { font-size: 12.5px; color: var(--muted); }
+
+    .subjects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .subject-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .subject-card:hover { border-color: #9ca3af; }
+    .subject-card.selected { border-color: var(--accent); background: #f9fafb; }
+    .subject-card h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 4px; }
+    .subject-card p { font-size: 12.5px; color: var(--muted); }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -436,6 +492,12 @@
           </svg>
           Учебные группы
         </button>
+        <button class="nav-item" data-tab="tab-attendance">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>
+          </svg>
+          Посещаемость
+        </button>
         <button class="nav-item" data-tab="tab-stats">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 20V10M12 20V4M6 20v-6"/>
@@ -541,6 +603,50 @@
           <div id="statusBars" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
       </div>
+    </section>
+
+    <section id="tab-attendance" class="tab-panel hidden">
+      <div class="page-head">
+        <div>
+          <h1>Посещаемость</h1>
+          <p>Отметка присутствия студентов по предметам и преподавателям</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btnMarkAllPresent">Отметить всех: был</button>
+      </div>
+
+      <div class="toolbar">
+        <select id="attSubject" style="flex:1.4;min-width:240px;"></select>
+        <select id="attGroup" style="min-width:160px;"></select>
+        <input type="date" id="attDate" style="flex:0;min-width:165px;" />
+      </div>
+
+      <div class="subject-banner">
+        <div>
+          <strong id="attBannerSubject">—</strong>
+          <span id="attBannerTeacher">Преподаватель: —</span>
+        </div>
+        <div id="attSummaryBadges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>ФИО</th>
+                <th>Группа</th>
+                <th>Отметка на дату</th>
+                <th>Посещаемость</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3 style="font-size:15px;font-weight:700;margin-top:24px;">Предметы и преподаватели</h3>
+      <div class="subjects-grid" id="subjectsGrid"></div>
     </section>
   </main>
 

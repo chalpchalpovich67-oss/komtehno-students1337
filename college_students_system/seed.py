@@ -1,7 +1,7 @@
-"""Скрипт заполнения базы демонстрационными группами и студентами."""
+"""Скрипт заполнения базы демонстрационными группами, студентами, предметами и посещаемостью."""
 
 import os
-from models import StudentRegistry
+from models import DEFAULT_SUBJECTS, StudentRegistry
 from storage import JsonStorage
 
 
@@ -37,8 +37,9 @@ def seed_demo_data(db_path: str = DB_PATH) -> None:
         ("Жумабеков Арсен", 2009, "ТОС-1-25", "активный", "+996 552 809-910", "arsen@college.kg"),
         ("Нурлан уулу Тимур", 2006, "ПИ-1-24", "выпускник", "+996 771 910-011", "timur@college.kg"),
     ]
+    created_ids = []
     for full_name, year, group, status, phone, email in demo_students:
-        registry.add_student(
+        st = registry.add_student(
             full_name=full_name,
             birth_year=year,
             group_name=group,
@@ -46,9 +47,25 @@ def seed_demo_data(db_path: str = DB_PATH) -> None:
             phone=phone,
             email=email,
         )
+        created_ids.append(st)
+
+    # Демонстрационные записи посещаемости для первой группы (ПОВТ-1-25)
+    povt_students = [s for s in created_ids if s.group_name == "ПОВТ-1-25"]
+    demo_dates = ["2026-12-16", "2026-12-17", "2026-12-18"]
+    for subj_name, _ in DEFAULT_SUBJECTS[:2]:
+        for d_idx, dt in enumerate(demo_dates):
+            for s_idx, st in enumerate(povt_students):
+                if s_idx == 2 and d_idx == 1:
+                    status = "опоздал"
+                elif s_idx == 1 and d_idx == 0:
+                    status = "отсутствовал"
+                else:
+                    status = "присутствовал"
+                registry.set_attendance(st.id, subj_name, dt, status)
 
     print(
-        f"Демонстрационные данные созданы: {len(demo_groups)} групп и {len(demo_students)} студентов."
+        f"Демонстрационные данные созданы: {len(demo_groups)} групп, "
+        f"{len(demo_students)} студентов, {len(DEFAULT_SUBJECTS)} предметов."
     )
 
 
