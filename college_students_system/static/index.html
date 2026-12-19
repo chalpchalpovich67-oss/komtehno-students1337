@@ -399,7 +399,7 @@
       font-size: 12.5px;
       font-weight: 700;
       border: 1px solid transparent;
-      cursor: default;
+      cursor: pointer;
     }
     .grade-chip button {
       background: transparent;
@@ -884,10 +884,11 @@
   <div class="modal-backdrop hidden" id="gradeModal">
     <div class="modal modal-sm">
       <div class="modal-header">
-        <h3>Поставить оценку</h3>
+        <h3 id="gradeModalTitle">Поставить оценку</h3>
         <button class="close-btn" data-close="gradeModal">&times;</button>
       </div>
       <form id="gradeForm">
+        <input type="hidden" id="editingGradeId" />
         <div class="form-grid">
           <div class="field full">
             <label for="grStudent">Студент *</label>
@@ -927,9 +928,12 @@
           </div>
         </div>
         <div class="error-box hidden" id="gradeFormError"></div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close="gradeModal">Отмена</button>
-          <button type="submit" class="btn btn-primary">Сохранить</button>
+        <div class="modal-footer" style="justify-content:space-between;">
+          <button type="button" class="btn btn-danger hidden" id="btnDeleteGradeInModal">Удалить</button>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <button type="button" class="btn btn-ghost" data-close="gradeModal">Отмена</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+          </div>
         </div>
       </form>
     </div>

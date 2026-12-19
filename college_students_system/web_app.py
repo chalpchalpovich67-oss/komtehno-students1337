@@ -246,6 +246,25 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if path.startswith("/api/grades/"):
+            try:
+                grade_id = int(path.split("/")[3])
+                body = self._read_json_body()
+                updates = {}
+                for key in ("grade_type", "date", "comment"):
+                    if key in body and body[key] is not None:
+                        updates[key] = body[key]
+                for key in ("grade", "module"):
+                    if key in body and body[key] != "":
+                        updates[key] = int(body[key])
+                with registry_lock:
+                    updated = registry.edit_grade(grade_id, **updates)
+                self._send_json(200, {"grade": updated.to_dict()})
+                return
+            except (ValueError, TypeError, IndexError) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+
         if path.startswith("/api/students/"):
             try:
                 student_id = int(path.split("/")[3])
@@ -264,17 +283,6 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"student": updated.to_dict()})
                 return
             except (ValueError, TypeError, IndexError) as exc:
-                self._send_json(400, {"error": str(exc)})
-                return
-
-        if path.startswith("/api/grades/"):
-            try:
-                grade_id = int(path.split("/")[3])
-                with registry_lock:
-                    removed = registry.delete_grade(grade_id)
-                self._send_json(200, {"deleted": removed.to_dict()})
-                return
-            except (ValueError, IndexError) as exc:
                 self._send_json(400, {"error": str(exc)})
                 return
 
@@ -304,6 +312,17 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         parsed = urlparse(self.path)
         path = parsed.path
+
+        if path.startswith("/api/grades/"):
+            try:
+                grade_id = int(path.split("/")[3])
+                with registry_lock:
+                    removed = registry.delete_grade(grade_id)
+                self._send_json(200, {"deleted": removed.to_dict()})
+                return
+            except (ValueError, IndexError) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
 
         if path.startswith("/api/students/"):
             try:

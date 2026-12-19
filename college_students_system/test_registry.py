@@ -290,5 +290,19 @@ class TestStudentSystem(unittest.TestCase):
         self.assertEqual(g2.module, 2)
 
 
+
+    def test_edit_grade_updates_fields(self):
+        st = self.registry.add_student("Тест Оценки", 2008, "ПОВТ-1-25")
+        subj = "Web-программирование"
+        g = self.registry.add_grade(st.id, subj, "2026-10-15", 3, "текущая", "Слабо", module=1)
+        updated = self.registry.edit_grade(
+            g.id, grade=5, grade_type="модуль", comment="Пересдал отлично", module=2
+        )
+        self.assertEqual(updated.grade, 5)
+        self.assertEqual(updated.grade_type, "модуль")
+        self.assertEqual(updated.comment, "Пересдал отлично")
+        self.assertEqual(updated.module, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

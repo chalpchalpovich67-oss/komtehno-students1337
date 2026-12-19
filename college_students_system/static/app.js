@@ -841,7 +841,7 @@ function renderGradesTable() {
         ? r.grades
             .map((g) => {
               const tip = `${g.date} • Модуль ${g.module} • ${g.grade_type}${g.comment ? " • " + g.comment : ""}`;
-              return `<span class="grade-chip grade-${g.grade}" title="${escapeHtml(tip)}">${g.grade}<button type="button" data-del-grade="${g.id}" title="Удалить оценку">&times;</button></span>`;
+              return `<span class="grade-chip grade-${g.grade}" data-edit-grade="${g.id}" title="${escapeHtml(tip)} (нажми, чтобы изменить)">${g.grade}<button type="button" data-del-grade="${g.id}" title="Удалить оценку">&times;</button></span>`;
             })
             .join("")
         : '<span style="color:#9ca3af;font-size:12.5px;">Нет оценок</span>';
@@ -873,8 +873,16 @@ function renderGradesTable() {
     })
     .join("");
 
+  els.gradesTableBody.querySelectorAll("[data-edit-grade]").forEach((chip) => {
+    chip.addEventListener("click", (e) => {
+      if (e.target.closest("[data-del-grade]")) return;
+      openEditGradeModal(Number(chip.dataset.editGrade));
+    });
+  });
+
   els.gradesTableBody.querySelectorAll("[data-del-grade]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
       const gid = Number(btn.dataset.delGrade);
       if (!confirm("Удалить эту оценку?")) return;
       try {
@@ -914,6 +922,11 @@ function renderGradesTable() {
 }
 
 function openGradeModal() {
+  document.getElementById("gradeModalTitle").textContent = "Поставить оценку";
+  document.getElementById("editingGradeId").value = "";
+  document.getElementById("btnDeleteGradeInModal").classList.add("hidden");
+  document.getElementById("grStudent").disabled = false;
+  document.getElementById("grSubject").disabled = false;
   const grStudent = document.getElementById("grStudent");
   const grSubject = document.getElementById("grSubject");
   const grType = document.getElementById("grType");
@@ -965,21 +978,36 @@ if (gradeForm) {
   gradeForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     showError("gradeFormError", "");
+    const editingGid = document.getElementById("editingGradeId").value;
     try {
-      await apiRequest("/api/grades", {
-        method: "POST",
-        body: JSON.stringify({
-          student_id: Number(document.getElementById("grStudent").value),
-          subject_name: document.getElementById("grSubject").value,
-          grade: Number(document.getElementById("grValue").value),
-          grade_type: document.getElementById("grType").value,
-          date: document.getElementById("grDate").value || todayIso(),
-          comment: document.getElementById("grComment").value,
-          module: Number(document.getElementById("grModule").value),
-        }),
-      });
+      if (editingGid) {
+        await apiRequest(`/api/grades/${editingGid}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            grade: Number(document.getElementById("grValue").value),
+            grade_type: document.getElementById("grType").value,
+            date: document.getElementById("grDate").value || todayIso(),
+            comment: document.getElementById("grComment").value,
+            module: Number(document.getElementById("grModule").value),
+          }),
+        });
+        showToast("Оценка обновлена");
+      } else {
+        await apiRequest("/api/grades", {
+          method: "POST",
+          body: JSON.stringify({
+            student_id: Number(document.getElementById("grStudent").value),
+            subject_name: document.getElementById("grSubject").value,
+            grade: Number(document.getElementById("grValue").value),
+            grade_type: document.getElementById("grType").value,
+            date: document.getElementById("grDate").value || todayIso(),
+            comment: document.getElementById("grComment").value,
+            module: Number(document.getElementById("grModule").value),
+          }),
+        });
+        showToast("Оценка сохранена");
+      }
       closeModal("gradeModal");
-      showToast("Оценка сохранена");
       await loadGrades();
     } catch (err) {
       showError("gradeFormError", err.message);
@@ -997,5 +1025,50 @@ document.querySelectorAll("#moduleSwitch .seg-btn").forEach((btn) => {
     loadGrades();
   });
 });
+
+
+function openEditGradeModal(gradeId) {
+  let foundGrade = null;
+  let foundRow = null;
+  for (const r of state.gradeRecords) {
+    const g = r.grades.find((item) => item.id === gradeId);
+    if (g) {
+      foundGrade = g;
+      foundRow = r;
+      break;
+    }
+  }
+  if (!foundGrade || !foundRow) return;
+
+  openGradeModal();
+  document.getElementById("gradeModalTitle").textContent = `Изменить оценку (#${foundGrade.id})`;
+  document.getElementById("editingGradeId").value = String(foundGrade.id);
+  document.getElementById("grStudent").value = String(foundRow.student_id);
+  document.getElementById("grStudent").disabled = true;
+  document.getElementById("grSubject").value = foundGrade.subject_name;
+  document.getElementById("grSubject").disabled = true;
+  document.getElementById("grModule").value = String(foundGrade.module);
+  document.getElementById("grValue").value = String(foundGrade.grade);
+  document.getElementById("grType").value = foundGrade.grade_type;
+  document.getElementById("grDate").value = foundGrade.date;
+  document.getElementById("grComment").value = foundGrade.comment || "";
+  document.getElementById("btnDeleteGradeInModal").classList.remove("hidden");
+}
+
+const btnDeleteGradeInModal = document.getElementById("btnDeleteGradeInModal");
+if (btnDeleteGradeInModal) {
+  btnDeleteGradeInModal.addEventListener("click", async () => {
+    const gid = Number(document.getElementById("editingGradeId").value);
+    if (!gid || !confirm("Удалить эту оценку?")) return;
+    try {
+      await apiRequest(`/api/grades/${gid}`, { method: "DELETE" });
+      closeModal("gradeModal");
+      showToast("Оценка удалена");
+      await loadGrades();
+    } catch (err) {
+      showError("gradeFormError", err.message);
+    }
+  });
+}
 
 loadAll().catch((err) => alert("Ошибка загрузки данных: " + err.message));

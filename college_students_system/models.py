@@ -907,6 +907,39 @@ class StudentRegistry:
         self.save()
         return rec
 
+    def edit_grade(self, grade_id: int, **updates) -> GradeRecord:
+        """Редактирует существующую оценку (балл, тип, дату, модуль, комментарий)."""
+        rec = self._grades.get(grade_id)
+        if rec is None:
+            raise ValueError(f"Оценка с ID {grade_id} не найдена")
+        allowed = {"grade", "grade_type", "date", "comment", "module"}
+        if "module" in updates and int(updates["module"]) != rec.module:
+            target_mod = int(updates["module"])
+            cnt = sum(
+                1 for g in self._grades.values()
+                if g.student_id == rec.student_id
+                and g.subject_name == rec.subject_name
+                and g.module == target_mod
+            )
+            if cnt >= MAX_GRADES_PER_MODULE:
+                raise ValueError(
+                    f"В Модуле {target_mod} уже достигнут лимит ({MAX_GRADES_PER_MODULE} оценок)."
+                )
+        for field, value in updates.items():
+            if field not in allowed:
+                raise ValueError(f"Поле '{field}' нельзя редактировать")
+            if field == "date":
+                clean_date = str(value).strip()
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clean_date):
+                    raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
+                rec.date = clean_date
+            elif field == "comment":
+                rec.comment = str(value).strip()
+            else:
+                setattr(rec, field, value)
+        self.save()
+        return rec
+
     def delete_grade(self, grade_id: int) -> GradeRecord:
         """Удаляет оценку по её идентификатору."""
         rec = self._grades.pop(grade_id, None)
