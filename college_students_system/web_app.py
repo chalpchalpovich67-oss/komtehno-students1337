@@ -7,7 +7,7 @@ import threading
 import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse
 
-from models import StudentRegistry, VALID_ATTENDANCE_STATUSES, VALID_STATUSES
+from models import StudentRegistry, VALID_ATTENDANCE_STATUSES, VALID_GRADE_TYPES, VALID_STATUSES
 from storage import JsonStorage
 
 
@@ -145,6 +145,18 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"records": rows, "statuses": list(VALID_ATTENDANCE_STATUSES)})
             return
 
+        if path == "/api/grades":
+            qs = parse_qs(parsed.query)
+            group_name = qs.get("group", [""])[0]
+            subject_name = qs.get("subject", [""])[0]
+            with registry_lock:
+                rows = registry.get_grades_sheet(
+                    group_name=group_name,
+                    subject_name=subject_name,
+                )
+            self._send_json(200, {"records": rows, "grade_types": list(VALID_GRADE_TYPES)})
+            return
+
         self._serve_static(path)
 
     def do_POST(self):
@@ -204,6 +216,18 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                     )
                     self._send_json(200, {"saved": count})
                     return
+
+                if path == "/api/grades":
+                    rec = registry.add_grade(
+                        student_id=int(body.get("student_id", 0)),
+                        subject_name=body.get("subject_name", ""),
+                        date=body.get("date", ""),
+                        grade=int(body.get("grade", 0)),
+                        grade_type=body.get("grade_type", "текущая"),
+                        comment=body.get("comment", ""),
+                    )
+                    self._send_json(201, {"grade": rec.to_dict()})
+                    return
         except (ValueError, TypeError) as exc:
             self._send_json(400, {"error": str(exc)})
             return
@@ -232,6 +256,17 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"student": updated.to_dict()})
                 return
             except (ValueError, TypeError, IndexError) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+
+        if path.startswith("/api/grades/"):
+            try:
+                grade_id = int(path.split("/")[3])
+                with registry_lock:
+                    removed = registry.delete_grade(grade_id)
+                self._send_json(200, {"deleted": removed.to_dict()})
+                return
+            except (ValueError, IndexError) as exc:
                 self._send_json(400, {"error": str(exc)})
                 return
 

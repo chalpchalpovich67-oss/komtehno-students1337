@@ -6,6 +6,8 @@ const state = {
   statuses: [],
   subjects: [],
   attendanceRecords: [],
+  gradeRecords: [],
+  gradeTypes: [],
 };
 
 const els = {
@@ -29,6 +31,13 @@ const els = {
   attSummaryBadges: document.getElementById("attSummaryBadges"),
   attendanceTableBody: document.getElementById("attendanceTableBody"),
   subjectsGrid: document.getElementById("subjectsGrid"),
+  gradeSubject: document.getElementById("gradeSubject"),
+  gradeGroup: document.getElementById("gradeGroup"),
+  gradeBannerSubject: document.getElementById("gradeBannerSubject"),
+  gradeBannerTeacher: document.getElementById("gradeBannerTeacher"),
+  gradeSummaryBadges: document.getElementById("gradeSummaryBadges"),
+  gradesTableBody: document.getElementById("gradesTableBody"),
+  gradeSubjectsGrid: document.getElementById("gradeSubjectsGrid"),
 };
 
 function showToast(message) {
@@ -108,7 +117,8 @@ async function loadAll() {
   renderStudents();
   renderGroups();
   renderSubjectsControls();
-  await loadAttendance();
+  renderGradeControls();
+  await Promise.all([loadAttendance(), loadGrades()]);
 }
 
 function renderSelectOptions() {
@@ -660,6 +670,240 @@ if (btnMarkAllPresent) {
       await loadAttendance();
     } catch (err) {
       alert(err.message);
+    }
+  });
+}
+
+
+function renderGradeControls() {
+  if (!els.gradeSubject || !els.gradeGroup) return;
+
+  const prevSubj = els.gradeSubject.value;
+  els.gradeSubject.innerHTML = state.subjects
+    .map(
+      (s) =>
+        `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} — ${escapeHtml(s.teacher)}</option>`
+    )
+    .join("");
+  if (prevSubj && state.subjects.some((s) => s.name === prevSubj)) {
+    els.gradeSubject.value = prevSubj;
+  }
+
+  const prevGrp = els.gradeGroup.value;
+  els.gradeGroup.innerHTML = state.groups
+    .map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`)
+    .join("");
+  if (prevGrp && state.groups.some((g) => g.name === prevGrp)) {
+    els.gradeGroup.value = prevGrp;
+  }
+
+  const selectedSubj = els.gradeSubject.value;
+  if (els.gradeSubjectsGrid) {
+    els.gradeSubjectsGrid.innerHTML = state.subjects
+      .map(
+        (s) => `
+          <div class="subject-card ${s.name === selectedSubj ? "selected" : ""}" data-grade-subject="${escapeHtml(s.name)}">
+            <h4>${escapeHtml(s.name)}</h4>
+            <p>${escapeHtml(s.teacher)}</p>
+          </div>
+        `
+      )
+      .join("");
+
+    els.gradeSubjectsGrid.querySelectorAll("[data-grade-subject]").forEach((card) => {
+      card.addEventListener("click", () => {
+        els.gradeSubject.value = card.dataset.gradeSubject;
+        renderGradeControls();
+        loadGrades();
+      });
+    });
+  }
+}
+
+async function loadGrades() {
+  if (!els.gradeSubject || !els.gradeGroup) return;
+  const subjectName = els.gradeSubject.value;
+  const groupName = els.gradeGroup.value;
+
+  const subjObj = state.subjects.find((s) => s.name === subjectName);
+  els.gradeBannerSubject.textContent = subjObj ? subjObj.name : "Выберите предмет";
+  els.gradeBannerTeacher.textContent = subjObj
+    ? `Преподаватель: ${subjObj.teacher}`
+    : "Преподаватель: —";
+
+  if (!subjectName || !groupName) {
+    els.gradesTableBody.innerHTML =
+      '<tr><td colspan="6" style="text-align:center;color:#64748b;">Нет групп или предметов</td></tr>';
+    els.gradeSummaryBadges.innerHTML = "";
+    return;
+  }
+
+  const params = new URLSearchParams({
+    group: groupName,
+    subject: subjectName,
+  });
+  const res = await apiRequest(`/api/grades?${params.toString()}`);
+  state.gradeRecords = res.records || [];
+  state.gradeTypes = res.grade_types || ["текущая", "лабораторная", "контрольная", "модуль", "экзамен"];
+  renderGradesTable();
+}
+
+function renderGradesTable() {
+  const rows = state.gradeRecords;
+  const allGrades = rows.flatMap((r) => r.grades.map((g) => g.grade));
+  const groupAvg = allGrades.length
+    ? (allGrades.reduce((a, b) => a + b, 0) / allGrades.length).toFixed(2)
+    : "—";
+
+  els.gradeSummaryBadges.innerHTML = `
+    <span class="badge badge-active">Оценок: ${allGrades.length}</span>
+    <span class="badge badge-grad">Средний балл группы: ${groupAvg}</span>
+  `;
+
+  if (!rows.length) {
+    els.gradesTableBody.innerHTML =
+      '<tr><td colspan="6" style="text-align:center;color:#64748b;">В этой группе пока нет студентов</td></tr>';
+    return;
+  }
+
+  els.gradesTableBody.innerHTML = rows
+    .map((r) => {
+      const chips = r.grades.length
+        ? r.grades
+            .map((g) => {
+              const tip = `${g.date} • ${g.grade_type}${g.comment ? " • " + g.comment : ""}`;
+              return `<span class="grade-chip grade-${g.grade}" title="${escapeHtml(tip)}">${g.grade}<button type="button" data-del-grade="${g.id}" title="Удалить оценку">&times;</button></span>`;
+            })
+            .join("")
+        : '<span style="color:#9ca3af;font-size:12.5px;">Нет оценок</span>';
+
+      const avgText = r.average !== null ? `<strong>${r.average.toFixed(2)}</strong>` : "—";
+      const quickBtns = [5, 4, 3, 2]
+        .map(
+          (val) =>
+            `<button type="button" class="quick-grade-btn" data-quick-sid="${r.student_id}" data-quick-val="${val}" title="Быстро поставить ${val}">${val}</button>`
+        )
+        .join("");
+
+      return `
+        <tr>
+          <td><strong>#${r.student_id}</strong></td>
+          <td><strong>${escapeHtml(r.full_name)}</strong></td>
+          <td>${escapeHtml(r.group_name)}</td>
+          <td><div class="grade-chips">${chips}</div></td>
+          <td>${avgText}</td>
+          <td><div style="display:flex;gap:4px;">${quickBtns}</div></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  els.gradesTableBody.querySelectorAll("[data-del-grade]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const gid = Number(btn.dataset.delGrade);
+      if (!confirm("Удалить эту оценку?")) return;
+      try {
+        await apiRequest(`/api/grades/${gid}`, { method: "DELETE" });
+        showToast("Оценка удалена");
+        await loadGrades();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  });
+
+  els.gradesTableBody.querySelectorAll("[data-quick-sid]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const student_id = Number(btn.dataset.quickSid);
+      const grade = Number(btn.dataset.quickVal);
+      try {
+        await apiRequest("/api/grades", {
+          method: "POST",
+          body: JSON.stringify({
+            student_id,
+            subject_name: els.gradeSubject.value,
+            date: todayIso(),
+            grade,
+            grade_type: "текущая",
+            comment: "",
+          }),
+        });
+        showToast(`Поставлена оценка ${grade}`);
+        await loadGrades();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  });
+}
+
+function openGradeModal() {
+  const grStudent = document.getElementById("grStudent");
+  const grSubject = document.getElementById("grSubject");
+  const grType = document.getElementById("grType");
+  const grDate = document.getElementById("grDate");
+
+  const rows = state.gradeRecords;
+  grStudent.innerHTML = rows.length
+    ? rows.map((r) => `<option value="${r.student_id}">${escapeHtml(r.full_name)} (${escapeHtml(r.group_name)})</option>`).join("")
+    : state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.full_name)} (${escapeHtml(s.group_name)})</option>`).join("");
+
+  grSubject.innerHTML = state.subjects
+    .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`)
+    .join("");
+  if (els.gradeSubject && els.gradeSubject.value) {
+    grSubject.value = els.gradeSubject.value;
+  }
+
+  const types = state.gradeTypes.length
+    ? state.gradeTypes
+    : ["текущая", "лабораторная", "контрольная", "модуль", "экзамен"];
+  grType.innerHTML = types
+    .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+    .join("");
+
+  grDate.value = todayIso();
+  document.getElementById("grComment").value = "";
+  showError("gradeFormError", "");
+  openModal("gradeModal");
+}
+
+if (els.gradeSubject && els.gradeGroup) {
+  [els.gradeSubject, els.gradeGroup].forEach((ctrl) => {
+    ctrl.addEventListener("change", () => {
+      renderGradeControls();
+      loadGrades();
+    });
+  });
+}
+
+const btnAddGrade = document.getElementById("btnAddGrade");
+if (btnAddGrade) {
+  btnAddGrade.addEventListener("click", openGradeModal);
+}
+
+const gradeForm = document.getElementById("gradeForm");
+if (gradeForm) {
+  gradeForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    showError("gradeFormError", "");
+    try {
+      await apiRequest("/api/grades", {
+        method: "POST",
+        body: JSON.stringify({
+          student_id: Number(document.getElementById("grStudent").value),
+          subject_name: document.getElementById("grSubject").value,
+          grade: Number(document.getElementById("grValue").value),
+          grade_type: document.getElementById("grType").value,
+          date: document.getElementById("grDate").value || todayIso(),
+          comment: document.getElementById("grComment").value,
+        }),
+      });
+      closeModal("gradeModal");
+      showToast("Оценка сохранена");
+      await loadGrades();
+    } catch (err) {
+      showError("gradeFormError", err.message);
     }
   });
 }

@@ -209,5 +209,48 @@ class TestStudentSystem(unittest.TestCase):
         self.assertEqual(sheet[0]["status"], "опоздал")
 
 
+
+    def test_add_and_delete_grade(self):
+        st = self.registry.add_student("Иванов Иван", 2008, "ПОВТ-1-25")
+        subj = "Основы алгоритмизации и программирования"
+        g1 = self.registry.add_grade(st.id, subj, "2026-12-18", 5, "лабораторная", "Отлично")
+        sheet = self.registry.get_grades_sheet("ПОВТ-1-25", subj)
+        self.assertEqual(sheet[0]["count"], 1)
+        self.assertEqual(sheet[0]["average"], 5.0)
+        self.registry.delete_grade(g1.id)
+        sheet2 = self.registry.get_grades_sheet("ПОВТ-1-25", subj)
+        self.assertEqual(sheet2[0]["count"], 0)
+        self.assertIsNone(sheet2[0]["average"])
+
+    def test_grades_average_calculation(self):
+        st = self.registry.add_student("Петров Пётр", 2008, "ПОВТ-1-25")
+        subj = "Web-программирование"
+        self.registry.add_grade(st.id, subj, "2026-12-16", 5, "текущая")
+        self.registry.add_grade(st.id, subj, "2026-12-17", 4, "модуль")
+        self.registry.add_grade(st.id, subj, "2026-12-18", 4, "контрольная")
+        sheet = self.registry.get_grades_sheet("ПОВТ-1-25", subj)
+        self.assertEqual(sheet[0]["count"], 3)
+        self.assertEqual(sheet[0]["average"], 4.33)
+
+    def test_invalid_grade_rejected(self):
+        st = self.registry.add_student("Сидоров Илья", 2008, "ПОВТ-1-25")
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, "Основы ИИ", "2026-12-18", 6, "текущая")
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, "Основы ИИ", "2026-12-18", 1, "текущая")
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, "Основы ИИ", "2026-12-18", 5, "неизвестный тип")
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, "Нет предмета", "2026-12-18", 5, "текущая")
+
+    def test_grades_deleted_with_student(self):
+        st = self.registry.add_student("Удаляемый Студент", 2008, "ПОВТ-1-25")
+        self.registry.add_grade(st.id, "Профессиональная математика", "2026-12-18", 5, "экзамен")
+        self.registry.delete_student(st.id)
+        reloaded = StudentRegistry(JsonStorage(self.db_path))
+        sheet = reloaded.get_grades_sheet("ПОВТ-1-25", "Профессиональная математика")
+        self.assertEqual(sheet, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -63,6 +63,19 @@ def seed_demo_data(db_path: str = DB_PATH) -> None:
                     status = "присутствовал"
                 registry.set_attendance(st.id, subj_name, dt, status)
 
+    # Демонстрационные оценки для группы ПОВТ-1-25
+    demo_grades = [
+        (0, DEFAULT_SUBJECTS[0][0], "2026-12-16", 5, "лабораторная", "Отличная защита"),
+        (0, DEFAULT_SUBJECTS[0][0], "2026-12-18", 5, "модуль", ""),
+        (1, DEFAULT_SUBJECTS[0][0], "2026-12-16", 4, "текущая", ""),
+        (2, DEFAULT_SUBJECTS[0][0], "2026-12-17", 4, "лабораторная", ""),
+        (0, DEFAULT_SUBJECTS[1][0], "2026-12-17", 5, "контрольная", "Всё верно"),
+        (1, DEFAULT_SUBJECTS[1][0], "2026-12-17", 3, "текущая", "Доработать циклы"),
+        (2, DEFAULT_SUBJECTS[1][0], "2026-12-18", 5, "лабораторная", ""),
+    ]
+    for s_idx, subj_name, dt, gr, gtype, comment in demo_grades:
+        registry.add_grade(povt_students[s_idx].id, subj_name, dt, gr, gtype, comment)
+
     print(
         f"Демонстрационные данные созданы: {len(demo_groups)} групп, "
         f"{len(demo_students)} студентов, {len(DEFAULT_SUBJECTS)} предметов."

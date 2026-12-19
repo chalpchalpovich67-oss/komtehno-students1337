@@ -11,6 +11,7 @@ DEFAULT_DATA = {
     "students": [],
     "subjects": [],
     "attendance": [],
+    "grades": [],
 }
 
 
@@ -29,6 +30,7 @@ class JsonStorage:
                 "students": [],
                 "subjects": [],
                 "attendance": [],
+                "grades": [],
             }
 
         try:
@@ -52,6 +54,7 @@ class JsonStorage:
             "students": list(data.get("students", [])),
             "subjects": list(data.get("subjects", [])),
             "attendance": list(data.get("attendance", [])),
+            "grades": list(data.get("grades", [])),
         }
 
     def save_data(self, data: dict) -> None:

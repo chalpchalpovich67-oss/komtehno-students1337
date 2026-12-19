@@ -19,6 +19,14 @@ VALID_ATTENDANCE_STATUSES = (
     "уважительная",
 )
 
+VALID_GRADE_TYPES = (
+    "текущая",
+    "лабораторная",
+    "контрольная",
+    "модуль",
+    "экзамен",
+)
+
 DEFAULT_SUBJECTS = (
     ("Архитектура ЭВМ и вычислительных систем", "Тилекметов Жанболот Максатович"),
     ("Основы алгоритмизации и программирования", "Кытайбеков Медер"),
@@ -387,6 +395,86 @@ class AttendanceRecord:
         )
 
 
+
+
+class GradeRecord:
+    """Запись об оценке студента по предмету."""
+
+    def __init__(
+        self,
+        grade_id: int,
+        student_id: int,
+        subject_name: str,
+        date: str,
+        grade: int,
+        grade_type: str = "текущая",
+        comment: str = "",
+    ):
+        if not isinstance(grade_id, int) or grade_id <= 0:
+            raise ValueError("ID оценки должен быть положительным целым числом")
+        if not isinstance(student_id, int) or student_id <= 0:
+            raise ValueError("ID студента должен быть положительным целым числом")
+        self.id = grade_id
+        self.student_id = student_id
+        clean_subject = " ".join(str(subject_name).strip().split())
+        if not clean_subject:
+            raise ValueError("Название предмета не может быть пустым")
+        self.subject_name = clean_subject
+
+        clean_date = str(date).strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clean_date):
+            raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
+        self.date = clean_date
+        self.grade = grade
+        self.grade_type = grade_type
+        self.comment = str(comment).strip()
+
+    @property
+    def grade(self) -> int:
+        return self._grade
+
+    @grade.setter
+    def grade(self, value: int) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or not (2 <= value <= 5):
+            raise ValueError("Оценка должна быть целым числом от 2 до 5")
+        self._grade = value
+
+    @property
+    def grade_type(self) -> str:
+        return self._grade_type
+
+    @grade_type.setter
+    def grade_type(self, value: str) -> None:
+        cleaned = str(value).strip().lower()
+        if cleaned not in VALID_GRADE_TYPES:
+            allowed = ", ".join(VALID_GRADE_TYPES)
+            raise ValueError(f"Недопустимый тип оценки. Допустимые значения: {allowed}")
+        self._grade_type = cleaned
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "student_id": self.student_id,
+            "subject_name": self.subject_name,
+            "date": self.date,
+            "grade": self.grade,
+            "grade_type": self.grade_type,
+            "comment": self.comment,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "GradeRecord":
+        return cls(
+            grade_id=int(data["id"]),
+            student_id=int(data["student_id"]),
+            subject_name=data["subject_name"],
+            date=data["date"],
+            grade=int(data["grade"]),
+            grade_type=data.get("grade_type", "текущая"),
+            comment=data.get("comment", ""),
+        )
+
+
 class StudentRegistry:
     """Менеджер учёта студентов и учебных групп колледжа."""
 
@@ -396,6 +484,8 @@ class StudentRegistry:
         self._students: dict[int, Student] = {}
         self._subjects: dict[str, Subject] = {}
         self._attendance: dict[tuple[int, str, str], AttendanceRecord] = {}
+        self._grades: dict[int, GradeRecord] = {}
+        self._next_grade_id: int = 1
         self._next_id: int = 1
         self.load()
 
@@ -431,6 +521,15 @@ class StudentRegistry:
             rec = AttendanceRecord.from_dict(att_data)
             self._attendance[(rec.student_id, rec.subject_name, rec.date)] = rec
 
+        self._grades = {}
+        max_gid = 0
+        for g_data in raw.get("grades", []):
+            grec = GradeRecord.from_dict(g_data)
+            self._grades[grec.id] = grec
+            if grec.id > max_gid:
+                max_gid = grec.id
+        self._next_grade_id = max_gid + 1
+
     def save(self) -> None:
         """Сохраняет текущее состояние реестра в JSON-хранилище."""
         payload = {
@@ -439,6 +538,7 @@ class StudentRegistry:
             "students": [s.to_dict() for s in self._students.values()],
             "subjects": [sub.to_dict() for sub in self._subjects.values()],
             "attendance": [rec.to_dict() for rec in self._attendance.values()],
+            "grades": [gr.to_dict() for gr in self._grades.values()],
         }
         self._storage.save_data(payload)
 
@@ -614,6 +714,9 @@ class StudentRegistry:
         self._attendance = {
             k: v for k, v in self._attendance.items() if k[0] != student_id
         }
+        self._grades = {
+            gid: gr for gid, gr in self._grades.items() if gr.student_id != student_id
+        }
         self.save()
         return student
 
@@ -740,5 +843,70 @@ class StudentRegistry:
                 "total_classes": total,
                 "present_count": present_like,
                 "attendance_rate": rate,
+            })
+        return rows
+
+    def add_grade(
+        self,
+        student_id: int,
+        subject_name: str,
+        date: str,
+        grade: int,
+        grade_type: str = "текущая",
+        comment: str = "",
+    ) -> GradeRecord:
+        """Добавляет оценку студенту по указанному предмету."""
+        if student_id not in self._students:
+            raise ValueError(f"Студент с ID {student_id} не найден")
+        clean_subj = subject_name.strip()
+        if clean_subj not in self._subjects:
+            raise ValueError(f"Предмет '{clean_subj}' не найден")
+        rec = GradeRecord(
+            grade_id=self._next_grade_id,
+            student_id=student_id,
+            subject_name=clean_subj,
+            date=date,
+            grade=grade,
+            grade_type=grade_type,
+            comment=comment,
+        )
+        self._grades[rec.id] = rec
+        self._next_grade_id += 1
+        self.save()
+        return rec
+
+    def delete_grade(self, grade_id: int) -> GradeRecord:
+        """Удаляет оценку по её идентификатору."""
+        rec = self._grades.pop(grade_id, None)
+        if rec is None:
+            raise ValueError(f"Оценка с ID {grade_id} не найдена")
+        self.save()
+        return rec
+
+    def get_grades_sheet(
+        self, group_name: str = "", subject_name: str = ""
+    ) -> list[dict]:
+        """Формирует ведомость оценок по группе и предмету со средним баллом."""
+        students = (
+            self.search_students(group_name=group_name)
+            if group_name
+            else self.list_students(sort_by="name")
+        )
+        clean_subj = subject_name.strip()
+        rows = []
+        for s in students:
+            grades = [
+                g for g in self._grades.values()
+                if g.student_id == s.id and (not clean_subj or g.subject_name == clean_subj)
+            ]
+            grades.sort(key=lambda g: (g.date, g.id))
+            avg = round(sum(g.grade for g in grades) / len(grades), 2) if grades else None
+            rows.append({
+                "student_id": s.id,
+                "full_name": s.full_name,
+                "group_name": s.group_name,
+                "grades": [g.to_dict() for g in grades],
+                "average": avg,
+                "count": len(grades),
             })
         return rows
