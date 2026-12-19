@@ -277,5 +277,18 @@ class TestStudentSystem(unittest.TestCase):
             self.registry.add_grade(st.id, subj, "2026-12-18", 5, "текущая", module=3)
 
 
+
+    def test_grade_limit_per_module_enforced(self):
+        st = self.registry.add_student("Лимитный Студент", 2008, "ПОВТ-1-25")
+        subj = "Основы ИИ"
+        for day in range(1, 11):
+            self.registry.add_grade(st.id, subj, f"2026-10-{day:02d}", 5, "текущая", module=1)
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, subj, "2026-10-11", 4, "текущая", module=1)
+        # Модуль 2 при этом остаётся свободным
+        g2 = self.registry.add_grade(st.id, subj, "2026-12-10", 4, "модуль", module=2)
+        self.assertEqual(g2.module, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

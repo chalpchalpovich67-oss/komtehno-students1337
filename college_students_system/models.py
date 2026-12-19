@@ -28,6 +28,7 @@ VALID_GRADE_TYPES = (
 )
 
 VALID_MODULES = (1, 2)
+MAX_GRADES_PER_MODULE = 10
 
 DEFAULT_SUBJECTS = (
     ("Архитектура ЭВМ и вычислительных систем", "Тилекметов Жанболот Максатович"),
@@ -878,6 +879,19 @@ class StudentRegistry:
         clean_subj = subject_name.strip()
         if clean_subj not in self._subjects:
             raise ValueError(f"Предмет '{clean_subj}' не найден")
+        existing_count = sum(
+            1
+            for g in self._grades.values()
+            if g.student_id == student_id
+            and g.subject_name == clean_subj
+            and g.module == module
+        )
+        if existing_count >= MAX_GRADES_PER_MODULE:
+            raise ValueError(
+                f"Достигнут лимит оценок за Модуль {module} "
+                f"(максимум {MAX_GRADES_PER_MODULE} на студента по предмету). "
+                "Удалите старую оценку, чтобы поставить новую."
+            )
         rec = GradeRecord(
             grade_id=self._next_grade_id,
             student_id=student_id,
@@ -953,6 +967,7 @@ class StudentRegistry:
                 "grades": [g.to_dict() for g in selected],
                 "average": avg,
                 "count": len(selected),
+                "max_per_module": MAX_GRADES_PER_MODULE,
                 "module_1_avg": m1_avg,
                 "module_2_avg": m2_avg,
                 "final_avg": final_avg,

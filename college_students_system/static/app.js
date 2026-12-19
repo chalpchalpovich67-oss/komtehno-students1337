@@ -9,6 +9,7 @@ const state = {
   gradeRecords: [],
   gradeTypes: [],
   activeModule: "1",
+  maxPerModule: 10,
 };
 
 const els = {
@@ -750,6 +751,7 @@ async function loadGrades() {
   const res = await apiRequest(`/api/grades?${params.toString()}`);
   state.gradeRecords = res.records || [];
   state.gradeTypes = res.grade_types || ["текущая", "лабораторная", "контрольная", "модуль", "экзамен"];
+  state.maxPerModule = res.max_per_module || 10;
   renderGradesTable();
 }
 
@@ -823,7 +825,7 @@ function renderGradesTable() {
     : "—";
 
   els.gradeSummaryBadges.innerHTML = `
-    <span class="badge badge-active">${modLabel} • Оценок: ${allGrades.length}</span>
+    <span class="badge badge-active">${modLabel} • Оценок: ${allGrades.length} (лимит ${state.maxPerModule}/студ.)</span>
     <span class="badge badge-grad">Средний балл: ${groupAvg}</span>
   `;
 
@@ -844,22 +846,28 @@ function renderGradesTable() {
             .join("")
         : '<span style="color:#9ca3af;font-size:12.5px;">Нет оценок</span>';
 
+      const limit = r.max_per_module || state.maxPerModule;
+      const isFull = r.count >= limit;
+      const counterColor = isFull ? "#b91c1c" : "#6b7280";
+      const counterTag = `<span style="font-size:11.5px;font-weight:600;color:${counterColor};margin-left:4px;">${r.count}/${limit}</span>`;
       const avgText = r.average !== null ? `<strong>${r.average.toFixed(2)}</strong>` : "—";
-      const quickBtns = [5, 4, 3, 2]
-        .map(
-          (val) =>
-            `<button type="button" class="quick-grade-btn" data-quick-sid="${r.student_id}" data-quick-val="${val}" title="Поставить ${val} в ${modLabel}">${val}</button>`
-        )
-        .join("");
+      const quickBtns = isFull
+        ? `<span class="badge badge-expelled" title="Достигнут лимит ${limit} оценок в модуле">Лимит ${limit}/${limit}</span>`
+        : [5, 4, 3, 2]
+            .map(
+              (val) =>
+                `<button type="button" class="quick-grade-btn" data-quick-sid="${r.student_id}" data-quick-val="${val}" title="Поставить ${val} в ${modLabel}">${val}</button>`
+            )
+            .join("");
 
       return `
         <tr>
           <td><strong>#${r.student_id}</strong></td>
           <td><strong>${escapeHtml(r.full_name)}</strong></td>
           <td>${escapeHtml(r.group_name)}</td>
-          <td><div class="grade-chips">${chips}</div></td>
+          <td><div class="grade-chips">${chips}${counterTag}</div></td>
           <td>${avgText}</td>
-          <td><div style="display:flex;gap:4px;">${quickBtns}</div></td>
+          <td><div style="display:flex;gap:4px;align-items:center;">${quickBtns}</div></td>
         </tr>
       `;
     })

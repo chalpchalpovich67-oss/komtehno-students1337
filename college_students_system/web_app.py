@@ -7,7 +7,7 @@ import threading
 import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse
 
-from models import StudentRegistry, VALID_ATTENDANCE_STATUSES, VALID_GRADE_TYPES, VALID_STATUSES
+from models import MAX_GRADES_PER_MODULE, StudentRegistry, VALID_ATTENDANCE_STATUSES, VALID_GRADE_TYPES, VALID_STATUSES
 from storage import JsonStorage
 
 
@@ -157,7 +157,11 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                     subject_name=subject_name,
                     module=mod_val,
                 )
-            self._send_json(200, {"records": rows, "grade_types": list(VALID_GRADE_TYPES)})
+            self._send_json(200, {
+                "records": rows,
+                "grade_types": list(VALID_GRADE_TYPES),
+                "max_per_module": MAX_GRADES_PER_MODULE,
+            })
             return
 
         self._serve_static(path)
