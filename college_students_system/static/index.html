@@ -430,6 +430,32 @@
     }
     .quick-grade-btn:hover { background: #111827; color: #ffffff; border-color: #111827; }
 
+    .segmented {
+      display: inline-flex;
+      background: #f3f4f6;
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -712,7 +738,12 @@
 
       <div class="toolbar">
         <select id="gradeSubject" style="flex:1.4;min-width:240px;"></select>
-        <select id="gradeGroup" style="min-width:160px;"></select>
+        <select id="gradeGroup" style="min-width:150px;"></select>
+        <div class="segmented" id="moduleSwitch">
+          <button type="button" class="seg-btn active" data-module="1">Модуль 1</button>
+          <button type="button" class="seg-btn" data-module="2">Модуль 2</button>
+          <button type="button" class="seg-btn" data-module="summary">Итог</button>
+        </div>
       </div>
 
       <div class="subject-banner">
@@ -726,7 +757,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead>
+            <thead id="gradesTableHead">
               <tr>
                 <th>ID</th>
                 <th>ФИО</th>
@@ -867,6 +898,13 @@
             <select id="grSubject" required></select>
           </div>
           <div class="field">
+            <label for="grModule">Модуль *</label>
+            <select id="grModule" required>
+              <option value="1">Модуль 1</option>
+              <option value="2">Модуль 2</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="grValue">Оценка *</label>
             <select id="grValue" required>
               <option value="5">5 (отлично)</option>
@@ -883,7 +921,7 @@
             <label for="grDate">Дата *</label>
             <input type="date" id="grDate" required />
           </div>
-          <div class="field">
+          <div class="field full">
             <label for="grComment">Комментарий</label>
             <input type="text" id="grComment" placeholder="Необязательно" />
           </div>

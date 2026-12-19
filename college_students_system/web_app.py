@@ -149,10 +149,13 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
             qs = parse_qs(parsed.query)
             group_name = qs.get("group", [""])[0]
             subject_name = qs.get("subject", [""])[0]
+            mod_raw = qs.get("module", [""])[0].strip()
+            mod_val = int(mod_raw) if mod_raw in ("1", "2") else None
             with registry_lock:
                 rows = registry.get_grades_sheet(
                     group_name=group_name,
                     subject_name=subject_name,
+                    module=mod_val,
                 )
             self._send_json(200, {"records": rows, "grade_types": list(VALID_GRADE_TYPES)})
             return
@@ -225,6 +228,7 @@ class StudentRequestHandler(BaseHTTPRequestHandler):
                         grade=int(body.get("grade", 0)),
                         grade_type=body.get("grade_type", "текущая"),
                         comment=body.get("comment", ""),
+                        module=int(body.get("module", 1)),
                     )
                     self._send_json(201, {"grade": rec.to_dict()})
                     return

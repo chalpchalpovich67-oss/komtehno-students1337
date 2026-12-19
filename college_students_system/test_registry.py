@@ -252,5 +252,30 @@ class TestStudentSystem(unittest.TestCase):
         self.assertEqual(sheet, [])
 
 
+
+    def test_modules_1_2_and_final_average(self):
+        st = self.registry.add_student("Модульный Студент", 2008, "ПОВТ-1-25")
+        subj = "Архитектура ЭВМ и вычислительных систем"
+        self.registry.add_grade(st.id, subj, "2026-10-15", 5, "текущая", module=1)
+        self.registry.add_grade(st.id, subj, "2026-10-20", 3, "модуль", module=1)
+        self.registry.add_grade(st.id, subj, "2026-12-15", 5, "модуль", module=2)
+
+        m1 = self.registry.get_grades_sheet("ПОВТ-1-25", subj, module=1)[0]
+        m2 = self.registry.get_grades_sheet("ПОВТ-1-25", subj, module=2)[0]
+        summary = self.registry.get_grades_sheet("ПОВТ-1-25", subj, module=None)[0]
+
+        self.assertEqual(m1["count"], 2)
+        self.assertEqual(m1["average"], 4.0)
+        self.assertEqual(m2["count"], 1)
+        self.assertEqual(m2["average"], 5.0)
+        self.assertEqual(summary["module_1_avg"], 4.0)
+        self.assertEqual(summary["module_2_avg"], 5.0)
+        self.assertEqual(summary["final_avg"], 4.5)
+        self.assertEqual(summary["final_grade"], 4)
+
+        with self.assertRaises(ValueError):
+            self.registry.add_grade(st.id, subj, "2026-12-18", 5, "текущая", module=3)
+
+
 if __name__ == "__main__":
     unittest.main()

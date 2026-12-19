@@ -63,18 +63,29 @@ def seed_demo_data(db_path: str = DB_PATH) -> None:
                     status = "присутствовал"
                 registry.set_attendance(st.id, subj_name, dt, status)
 
-    # Демонстрационные оценки для группы ПОВТ-1-25
+    # Демонстрационные оценки для группы ПОВТ-1-25 (Модуль 1 и Модуль 2)
     demo_grades = [
-        (0, DEFAULT_SUBJECTS[0][0], "2026-12-16", 5, "лабораторная", "Отличная защита"),
-        (0, DEFAULT_SUBJECTS[0][0], "2026-12-18", 5, "модуль", ""),
-        (1, DEFAULT_SUBJECTS[0][0], "2026-12-16", 4, "текущая", ""),
-        (2, DEFAULT_SUBJECTS[0][0], "2026-12-17", 4, "лабораторная", ""),
-        (0, DEFAULT_SUBJECTS[1][0], "2026-12-17", 5, "контрольная", "Всё верно"),
-        (1, DEFAULT_SUBJECTS[1][0], "2026-12-17", 3, "текущая", "Доработать циклы"),
-        (2, DEFAULT_SUBJECTS[1][0], "2026-12-18", 5, "лабораторная", ""),
+        # Модуль 1
+        (0, DEFAULT_SUBJECTS[0][0], "2026-10-15", 5, "лабораторная", "Отличная защита", 1),
+        (0, DEFAULT_SUBJECTS[0][0], "2026-10-28", 5, "модуль", "1 модуль сдан", 1),
+        (1, DEFAULT_SUBJECTS[0][0], "2026-10-15", 4, "текущая", "", 1),
+        (1, DEFAULT_SUBJECTS[0][0], "2026-10-28", 4, "модуль", "", 1),
+        (2, DEFAULT_SUBJECTS[0][0], "2026-10-17", 4, "лабораторная", "", 1),
+        # Модуль 2
+        (0, DEFAULT_SUBJECTS[0][0], "2026-12-16", 5, "лабораторная", "", 2),
+        (0, DEFAULT_SUBJECTS[0][0], "2026-12-18", 4, "модуль", "", 2),
+        (1, DEFAULT_SUBJECTS[0][0], "2026-12-17", 5, "контрольная", "Хороший прогресс", 2),
+        (2, DEFAULT_SUBJECTS[0][0], "2026-12-18", 3, "текущая", "Доработать практику", 2),
+        # Основы алгоритмизации и программирования
+        (0, DEFAULT_SUBJECTS[1][0], "2026-10-20", 5, "контрольная", "Всё верно", 1),
+        (1, DEFAULT_SUBJECTS[1][0], "2026-10-20", 3, "текущая", "Доработать циклы", 1),
+        (2, DEFAULT_SUBJECTS[1][0], "2026-10-22", 5, "лабораторная", "", 1),
+        (0, DEFAULT_SUBJECTS[1][0], "2026-12-17", 5, "модуль", "Отлично", 2),
+        (1, DEFAULT_SUBJECTS[1][0], "2026-12-17", 4, "модуль", "", 2),
+        (2, DEFAULT_SUBJECTS[1][0], "2026-12-18", 4, "модуль", "", 2),
     ]
-    for s_idx, subj_name, dt, gr, gtype, comment in demo_grades:
-        registry.add_grade(povt_students[s_idx].id, subj_name, dt, gr, gtype, comment)
+    for s_idx, subj_name, dt, gr, gtype, comment, mod in demo_grades:
+        registry.add_grade(povt_students[s_idx].id, subj_name, dt, gr, gtype, comment, module=mod)
 
     print(
         f"Демонстрационные данные созданы: {len(demo_groups)} групп, "

@@ -27,6 +27,8 @@ VALID_GRADE_TYPES = (
     "экзамен",
 )
 
+VALID_MODULES = (1, 2)
+
 DEFAULT_SUBJECTS = (
     ("Архитектура ЭВМ и вычислительных систем", "Тилекметов Жанболот Максатович"),
     ("Основы алгоритмизации и программирования", "Кытайбеков Медер"),
@@ -409,6 +411,7 @@ class GradeRecord:
         grade: int,
         grade_type: str = "текущая",
         comment: str = "",
+        module: int = 1,
     ):
         if not isinstance(grade_id, int) or grade_id <= 0:
             raise ValueError("ID оценки должен быть положительным целым числом")
@@ -428,6 +431,7 @@ class GradeRecord:
         self.grade = grade
         self.grade_type = grade_type
         self.comment = str(comment).strip()
+        self.module = module
 
     @property
     def grade(self) -> int:
@@ -451,6 +455,16 @@ class GradeRecord:
             raise ValueError(f"Недопустимый тип оценки. Допустимые значения: {allowed}")
         self._grade_type = cleaned
 
+    @property
+    def module(self) -> int:
+        return self._module
+
+    @module.setter
+    def module(self, value: int) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or value not in VALID_MODULES:
+            raise ValueError("Модуль должен быть 1 или 2")
+        self._module = value
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -460,6 +474,7 @@ class GradeRecord:
             "grade": self.grade,
             "grade_type": self.grade_type,
             "comment": self.comment,
+            "module": self.module,
         }
 
     @classmethod
@@ -472,6 +487,7 @@ class GradeRecord:
             grade=int(data["grade"]),
             grade_type=data.get("grade_type", "текущая"),
             comment=data.get("comment", ""),
+            module=int(data.get("module", 1)),
         )
 
 
@@ -854,8 +870,9 @@ class StudentRegistry:
         grade: int,
         grade_type: str = "текущая",
         comment: str = "",
+        module: int = 1,
     ) -> GradeRecord:
-        """Добавляет оценку студенту по указанному предмету."""
+        """Добавляет оценку студенту по указанному предмету и модулю (1 или 2)."""
         if student_id not in self._students:
             raise ValueError(f"Студент с ID {student_id} не найден")
         clean_subj = subject_name.strip()
@@ -869,6 +886,7 @@ class StudentRegistry:
             grade=grade,
             grade_type=grade_type,
             comment=comment,
+            module=module,
         )
         self._grades[rec.id] = rec
         self._next_grade_id += 1
@@ -884,9 +902,12 @@ class StudentRegistry:
         return rec
 
     def get_grades_sheet(
-        self, group_name: str = "", subject_name: str = ""
+        self,
+        group_name: str = "",
+        subject_name: str = "",
+        module: int | None = None,
     ) -> list[dict]:
-        """Формирует ведомость оценок по группе и предмету со средним баллом."""
+        """Формирует ведомость оценок по группе, предмету и модулю (1, 2 или None — итог)."""
         students = (
             self.search_students(group_name=group_name)
             if group_name
@@ -895,18 +916,46 @@ class StudentRegistry:
         clean_subj = subject_name.strip()
         rows = []
         for s in students:
-            grades = [
+            all_subj_grades = [
                 g for g in self._grades.values()
                 if g.student_id == s.id and (not clean_subj or g.subject_name == clean_subj)
             ]
-            grades.sort(key=lambda g: (g.date, g.id))
-            avg = round(sum(g.grade for g in grades) / len(grades), 2) if grades else None
+            all_subj_grades.sort(key=lambda g: (g.date, g.id))
+
+            m1_list = [g for g in all_subj_grades if g.module == 1]
+            m2_list = [g for g in all_subj_grades if g.module == 2]
+            m1_avg = round(sum(g.grade for g in m1_list) / len(m1_list), 2) if m1_list else None
+            m2_avg = round(sum(g.grade for g in m2_list) / len(m2_list), 2) if m2_list else None
+
+            if m1_avg is not None and m2_avg is not None:
+                final_avg = round((m1_avg + m2_avg) / 2, 2)
+            elif m1_avg is not None:
+                final_avg = m1_avg
+            elif m2_avg is not None:
+                final_avg = m2_avg
+            else:
+                final_avg = None
+
+            if module == 1:
+                selected = m1_list
+                avg = m1_avg
+            elif module == 2:
+                selected = m2_list
+                avg = m2_avg
+            else:
+                selected = all_subj_grades
+                avg = final_avg
+
             rows.append({
                 "student_id": s.id,
                 "full_name": s.full_name,
                 "group_name": s.group_name,
-                "grades": [g.to_dict() for g in grades],
+                "grades": [g.to_dict() for g in selected],
                 "average": avg,
-                "count": len(grades),
+                "count": len(selected),
+                "module_1_avg": m1_avg,
+                "module_2_avg": m2_avg,
+                "final_avg": final_avg,
+                "final_grade": int(round(final_avg)) if final_avg is not None else None,
             })
         return rows

@@ -8,6 +8,7 @@ const state = {
   attendanceRecords: [],
   gradeRecords: [],
   gradeTypes: [],
+  activeModule: "1",
 };
 
 const els = {
@@ -36,6 +37,7 @@ const els = {
   gradeBannerSubject: document.getElementById("gradeBannerSubject"),
   gradeBannerTeacher: document.getElementById("gradeBannerTeacher"),
   gradeSummaryBadges: document.getElementById("gradeSummaryBadges"),
+  gradesTableHead: document.getElementById("gradesTableHead"),
   gradesTableBody: document.getElementById("gradesTableBody"),
   gradeSubjectsGrid: document.getElementById("gradeSubjectsGrid"),
 };
@@ -742,6 +744,9 @@ async function loadGrades() {
     group: groupName,
     subject: subjectName,
   });
+  if (state.activeModule === "1" || state.activeModule === "2") {
+    params.set("module", state.activeModule);
+  }
   const res = await apiRequest(`/api/grades?${params.toString()}`);
   state.gradeRecords = res.records || [];
   state.gradeTypes = res.grade_types || ["текущая", "лабораторная", "контрольная", "модуль", "экзамен"];
@@ -750,14 +755,76 @@ async function loadGrades() {
 
 function renderGradesTable() {
   const rows = state.gradeRecords;
+  const isSummary = state.activeModule === "summary";
+
+  if (isSummary) {
+    els.gradesTableHead.innerHTML = `
+      <tr>
+        <th>ID</th>
+        <th>ФИО</th>
+        <th>Группа</th>
+        <th>Модуль 1</th>
+        <th>Модуль 2</th>
+        <th>Средний балл</th>
+        <th>Итог</th>
+      </tr>
+    `;
+    const finals = rows.map((r) => r.final_avg).filter((v) => v !== null);
+    const groupFinalAvg = finals.length
+      ? (finals.reduce((a, b) => a + b, 0) / finals.length).toFixed(2)
+      : "—";
+    els.gradeSummaryBadges.innerHTML = `
+      <span class="badge badge-active">Студентов: ${rows.length}</span>
+      <span class="badge badge-grad">Итоговый балл группы: ${groupFinalAvg}</span>
+    `;
+    if (!rows.length) {
+      els.gradesTableBody.innerHTML =
+        '<tr><td colspan="7" style="text-align:center;color:#64748b;">В этой группе пока нет студентов</td></tr>';
+      return;
+    }
+    els.gradesTableBody.innerHTML = rows
+      .map((r) => {
+        const m1 = r.module_1_avg !== null ? `<strong>${r.module_1_avg.toFixed(2)}</strong>` : '<span style="color:#9ca3af;">—</span>';
+        const m2 = r.module_2_avg !== null ? `<strong>${r.module_2_avg.toFixed(2)}</strong>` : '<span style="color:#9ca3af;">—</span>';
+        const favg = r.final_avg !== null ? `<strong>${r.final_avg.toFixed(2)}</strong>` : "—";
+        const fchip = r.final_grade !== null
+          ? `<span class="grade-chip grade-${r.final_grade}">${r.final_grade}</span>`
+          : '<span style="color:#9ca3af;font-size:12.5px;">Нет данных</span>';
+        return `
+          <tr>
+            <td><strong>#${r.student_id}</strong></td>
+            <td><strong>${escapeHtml(r.full_name)}</strong></td>
+            <td>${escapeHtml(r.group_name)}</td>
+            <td>${m1}</td>
+            <td>${m2}</td>
+            <td>${favg}</td>
+            <td>${fchip}</td>
+          </tr>
+        `;
+      })
+      .join("");
+    return;
+  }
+
+  const modLabel = `Модуль ${state.activeModule}`;
+  els.gradesTableHead.innerHTML = `
+    <tr>
+      <th>ID</th>
+      <th>ФИО</th>
+      <th>Группа</th>
+      <th>Оценки (${modLabel})</th>
+      <th>Средний балл</th>
+      <th>Быстро в ${modLabel}</th>
+    </tr>
+  `;
   const allGrades = rows.flatMap((r) => r.grades.map((g) => g.grade));
   const groupAvg = allGrades.length
     ? (allGrades.reduce((a, b) => a + b, 0) / allGrades.length).toFixed(2)
     : "—";
 
   els.gradeSummaryBadges.innerHTML = `
-    <span class="badge badge-active">Оценок: ${allGrades.length}</span>
-    <span class="badge badge-grad">Средний балл группы: ${groupAvg}</span>
+    <span class="badge badge-active">${modLabel} • Оценок: ${allGrades.length}</span>
+    <span class="badge badge-grad">Средний балл: ${groupAvg}</span>
   `;
 
   if (!rows.length) {
@@ -771,7 +838,7 @@ function renderGradesTable() {
       const chips = r.grades.length
         ? r.grades
             .map((g) => {
-              const tip = `${g.date} • ${g.grade_type}${g.comment ? " • " + g.comment : ""}`;
+              const tip = `${g.date} • Модуль ${g.module} • ${g.grade_type}${g.comment ? " • " + g.comment : ""}`;
               return `<span class="grade-chip grade-${g.grade}" title="${escapeHtml(tip)}">${g.grade}<button type="button" data-del-grade="${g.id}" title="Удалить оценку">&times;</button></span>`;
             })
             .join("")
@@ -781,7 +848,7 @@ function renderGradesTable() {
       const quickBtns = [5, 4, 3, 2]
         .map(
           (val) =>
-            `<button type="button" class="quick-grade-btn" data-quick-sid="${r.student_id}" data-quick-val="${val}" title="Быстро поставить ${val}">${val}</button>`
+            `<button type="button" class="quick-grade-btn" data-quick-sid="${r.student_id}" data-quick-val="${val}" title="Поставить ${val} в ${modLabel}">${val}</button>`
         )
         .join("");
 
@@ -826,9 +893,10 @@ function renderGradesTable() {
             grade,
             grade_type: "текущая",
             comment: "",
+            module: Number(state.activeModule) || 1,
           }),
         });
-        showToast(`Поставлена оценка ${grade}`);
+        showToast(`Оценка ${grade} (Модуль ${Number(state.activeModule) || 1})`);
         await loadGrades();
       } catch (err) {
         alert(err.message);
@@ -862,6 +930,8 @@ function openGradeModal() {
     .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
     .join("");
 
+  document.getElementById("grModule").value =
+    state.activeModule === "2" ? "2" : "1";
   grDate.value = todayIso();
   document.getElementById("grComment").value = "";
   showError("gradeFormError", "");
@@ -897,6 +967,7 @@ if (gradeForm) {
           grade_type: document.getElementById("grType").value,
           date: document.getElementById("grDate").value || todayIso(),
           comment: document.getElementById("grComment").value,
+          module: Number(document.getElementById("grModule").value),
         }),
       });
       closeModal("gradeModal");
@@ -907,5 +978,16 @@ if (gradeForm) {
     }
   });
 }
+
+
+document.querySelectorAll("#moduleSwitch .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.activeModule = btn.dataset.module;
+    document.querySelectorAll("#moduleSwitch .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+    loadGrades();
+  });
+});
 
 loadAll().catch((err) => alert("Ошибка загрузки данных: " + err.message));

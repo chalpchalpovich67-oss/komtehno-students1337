@@ -283,64 +283,151 @@
       "id": 1,
       "student_id": 1,
       "subject_name": "Архитектура ЭВМ и вычислительных систем",
-      "date": "2026-12-16",
+      "date": "2026-10-15",
       "grade": 5,
       "grade_type": "лабораторная",
-      "comment": "Отличная защита"
+      "comment": "Отличная защита",
+      "module": 1
     },
     {
       "id": 2,
       "student_id": 1,
       "subject_name": "Архитектура ЭВМ и вычислительных систем",
-      "date": "2026-12-18",
+      "date": "2026-10-28",
       "grade": 5,
       "grade_type": "модуль",
-      "comment": ""
+      "comment": "1 модуль сдан",
+      "module": 1
     },
     {
       "id": 3,
       "student_id": 3,
       "subject_name": "Архитектура ЭВМ и вычислительных систем",
-      "date": "2026-12-16",
+      "date": "2026-10-15",
       "grade": 4,
       "grade_type": "текущая",
-      "comment": ""
+      "comment": "",
+      "module": 1
     },
     {
       "id": 4,
-      "student_id": 5,
+      "student_id": 3,
       "subject_name": "Архитектура ЭВМ и вычислительных систем",
-      "date": "2026-12-17",
+      "date": "2026-10-28",
       "grade": 4,
-      "grade_type": "лабораторная",
-      "comment": ""
+      "grade_type": "модуль",
+      "comment": "",
+      "module": 1
     },
     {
       "id": 5,
+      "student_id": 5,
+      "subject_name": "Архитектура ЭВМ и вычислительных систем",
+      "date": "2026-10-17",
+      "grade": 4,
+      "grade_type": "лабораторная",
+      "comment": "",
+      "module": 1
+    },
+    {
+      "id": 6,
+      "student_id": 1,
+      "subject_name": "Архитектура ЭВМ и вычислительных систем",
+      "date": "2026-12-16",
+      "grade": 5,
+      "grade_type": "лабораторная",
+      "comment": "",
+      "module": 2
+    },
+    {
+      "id": 7,
+      "student_id": 1,
+      "subject_name": "Архитектура ЭВМ и вычислительных систем",
+      "date": "2026-12-18",
+      "grade": 4,
+      "grade_type": "модуль",
+      "comment": "",
+      "module": 2
+    },
+    {
+      "id": 8,
+      "student_id": 3,
+      "subject_name": "Архитектура ЭВМ и вычислительных систем",
+      "date": "2026-12-17",
+      "grade": 5,
+      "grade_type": "контрольная",
+      "comment": "Хороший прогресс",
+      "module": 2
+    },
+    {
+      "id": 9,
+      "student_id": 5,
+      "subject_name": "Архитектура ЭВМ и вычислительных систем",
+      "date": "2026-12-18",
+      "grade": 3,
+      "grade_type": "текущая",
+      "comment": "Доработать практику",
+      "module": 2
+    },
+    {
+      "id": 10,
+      "student_id": 1,
+      "subject_name": "Основы алгоритмизации и программирования",
+      "date": "2026-10-20",
+      "grade": 5,
+      "grade_type": "контрольная",
+      "comment": "Всё верно",
+      "module": 1
+    },
+    {
+      "id": 11,
+      "student_id": 3,
+      "subject_name": "Основы алгоритмизации и программирования",
+      "date": "2026-10-20",
+      "grade": 3,
+      "grade_type": "текущая",
+      "comment": "Доработать циклы",
+      "module": 1
+    },
+    {
+      "id": 12,
+      "student_id": 5,
+      "subject_name": "Основы алгоритмизации и программирования",
+      "date": "2026-10-22",
+      "grade": 5,
+      "grade_type": "лабораторная",
+      "comment": "",
+      "module": 1
+    },
+    {
+      "id": 13,
       "student_id": 1,
       "subject_name": "Основы алгоритмизации и программирования",
       "date": "2026-12-17",
       "grade": 5,
-      "grade_type": "контрольная",
-      "comment": "Всё верно"
+      "grade_type": "модуль",
+      "comment": "Отлично",
+      "module": 2
     },
     {
-      "id": 6,
+      "id": 14,
       "student_id": 3,
       "subject_name": "Основы алгоритмизации и программирования",
       "date": "2026-12-17",
-      "grade": 3,
-      "grade_type": "текущая",
-      "comment": "Доработать циклы"
+      "grade": 4,
+      "grade_type": "модуль",
+      "comment": "",
+      "module": 2
     },
     {
-      "id": 7,
+      "id": 15,
       "student_id": 5,
       "subject_name": "Основы алгоритмизации и программирования",
       "date": "2026-12-18",
-      "grade": 5,
-      "grade_type": "лабораторная",
-      "comment": ""
+      "grade": 4,
+      "grade_type": "модуль",
+      "comment": "",
+      "module": 2
     }
   ]
 }
